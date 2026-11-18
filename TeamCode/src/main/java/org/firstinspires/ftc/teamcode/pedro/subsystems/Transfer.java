@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Transfer {
@@ -8,6 +9,8 @@ public class Transfer {
 
     public Transfer(HardwareMap hardwareMap) {
         this.stopper = hardwareMap.get(DcMotor.class, "stopper");
+
+        this.stopper.setDirection(DcMotorSimple.Direction.REVERSE);
     }
 
     public void spinOn() {

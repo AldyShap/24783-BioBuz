@@ -1,0 +1,212 @@
+package org.firstinspires.ftc.teamcode.pedro;
+
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.CommandBuilder;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+
+import org.firstinspires.ftc.teamcode.pedro.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.pedro.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.pedro.subsystems.Transfer;
+
+import static com.pedropathing.api.Paths.*;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.groups.Groups.parallel;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
+@Autonomous(name="Auto")
+public class BioBuzzAuto extends OpMode {
+
+    private Follower follower;
+
+    private Intake intake;
+    private Shooter shooter;
+
+    private final PoseFactory p = PoseFactory.degrees();
+
+    // ---------------------- Poses ----------------------
+    private Pose startPose = p.of(57.86, 17.47, 90);
+    private Pose preHuman_pose = p.of(24.36, 9.05, 180);
+    private Pose human_take_pose = p.of(10.51, 8.93, 180);
+    private Pose shoot2_pose = p.of(58.63, 128.46, 270); // control point (cp4) : (18.26, 89.2)
+    private Pose preFlower_pose = p.of(46.7, 122.25, 90); // control point (cp1): (53.05, 110.04)
+    private Pose flower_pose = p.of(46.93, 131.22, 90);
+    private Pose shoot3_pose = p.of(59.3, 128.06, 270); // control point (cp2): (47.88, 109.87)
+    private Pose park_pose = p.of(10.15, 98.67, 90); // control point (cp3): (35.39, 86.51)
+
+    // ---------------------- Control points ----------------------
+    private Pose cp1 = p.of(53.05, 110.04, 90); // Shoot --> Preflower
+    private Pose cp2 = p.of(47.88, 109.87, 270); // Taking flowers --> Shoot
+    private Pose cp3 = p.of(35.39, 86.51, 90); // Shoot --> Parking
+
+    private Pose cp4 = p.of(18.26, 89.2, 270); // Taking from human zone --> Shoot in opposite
+
+    private Pose cp5 = p.of(0, 64.2, 90); // Shoot (from starting point) --> Preflower
+
+    // ---------------------- Paths (Original path plan) ----------------------
+    private Path Start_to_PreHuman() {
+        return line(startPose, preHuman_pose).linear(startPose, preHuman_pose);
+    }
+
+    private Path PreHuman_toHuman() {
+        return line(preHuman_pose, human_take_pose).linear(preHuman_pose, human_take_pose);
+    }
+
+    private Path Human_to_shoot2() {
+        return curve(human_take_pose, cp4, shoot2_pose).linear(human_take_pose, shoot2_pose);
+    }
+
+    private Path shoot2_to_PreFlower() {
+        return curve(shoot2_pose, cp1, preFlower_pose).linear(shoot2_pose, preFlower_pose);
+    }
+
+    private Path Preflower_to_Flower() {
+        return line(preFlower_pose, flower_pose).linear(preFlower_pose, flower_pose);
+    }
+
+    private Path Flower_to_shoot3() {
+        return curve(flower_pose, cp2, shoot3_pose).linear(flower_pose, shoot3_pose);
+    }
+
+    private Path Shoot3_to_Park() {
+        return curve(shoot3_pose, cp3, park_pose).linear(shoot3_pose, park_pose);
+    }
+
+
+    // --------------------- Second Scenery development -----------------------
+    private Path Human_To_Shoot1() {
+        return line(human_take_pose, startPose).linear(preHuman_pose, startPose);
+    }
+
+    private Path Start_to_Preflower() {
+        return curve(startPose, cp5, preFlower_pose).linear(startPose, preFlower_pose);
+    }
+
+
+    @Override
+    public void init() {
+        Scheduler.reset();
+        follower = Constants.create(hardwareMap);
+        follower.setPose(startPose);
+
+        shooter = new Shooter(hardwareMap);
+        intake = new Intake(hardwareMap);
+    }
+
+    @Override
+    public void start() {
+        schedule(
+                autoRoutine()
+        );
+    }
+
+    @Override
+    public void loop() {
+        follower.update();
+        Scheduler.execute();
+
+        telemetry.addData("X", follower.pose().x());
+        telemetry.addData("Y", follower.pose().y());
+        telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
+        telemetry.addData("Follower Mode", follower.mode());
+
+        telemetry.addData("Current RPM", shooter.getRPM());
+        telemetry.addData("Is ready to shoot: ", shooter.isReady()? "Yes": "Not yet");
+        telemetry.update();
+    }
+
+    // --------------- Original action plan -------------------
+    private Command autoRoutine() {
+        return sequential(
+                Shoot(shooter),
+                follow(follower, Start_to_PreHuman()),
+                parallel(
+                        follow(follower, PreHuman_toHuman()),
+                        TakeBalls(intake)
+                ),
+                follow(follower, Human_to_shoot2()),
+                Shoot(shooter),
+                follow(follower, shoot2_to_PreFlower()),
+                parallel(
+                    follow(follower, Preflower_to_Flower()),
+                    TakeBalls(intake)
+                ),
+                follow(follower, Flower_to_shoot3()),
+                Shoot(shooter),
+                follow(follower, Shoot3_to_Park())
+        );
+    }
+
+    // -------------------------- Second scenery development ---------------------------
+    private Command autoRoutine2() {
+        return sequential(
+            Shoot(shooter),
+            follow(follower, Start_to_PreHuman()),
+            parallel(
+                    follow(follower, PreHuman_toHuman()),
+                    TakeBalls(intake)
+            ),
+            follow(follower, Human_To_Shoot1()),
+            Shoot(shooter),
+            follow(follower, Start_to_Preflower()),
+            parallel(
+                    follow(follower, Preflower_to_Flower()),
+                    TakeBalls(intake)
+            ),
+            follow(follower, Flower_to_shoot3()),
+            Shoot(shooter),
+            follow(follower, Shoot3_to_Park())
+        );
+    }
+
+    private Command Shoot(Shooter shooter) {
+        return sequential(
+                SpinUp(shooter),
+                Feed(intake)
+        );
+    }
+
+    private Command Feed(Intake intake) {
+        return sequential(
+                Command.build()
+                        .setStart(() -> intake.feedOn())
+                        .setDone(() -> true),
+                waitMs(2500),
+                Command.build()
+                        .setStart(() -> {
+                            intake.feedOff();
+                            shooter.stop();
+                        })
+                        .setDone(() -> true)
+        );
+
+
+    }
+
+    private Command TakeBalls(Intake intake) {
+        return sequential(
+                Command.build()
+                        .setStart(() -> intake.spin())
+                        .setDone(() -> true),
+                waitMs(2500),
+                Command.build()
+                        .setStart(() -> intake.stop())
+                        .setDone(() -> true)
+        );
+
+    }
+
+    private Command SpinUp(Shooter shooter) {
+        return Command.build()
+                .setStart(() -> shooter.setRPM())
+                .setDone(() -> shooter.isReady());
+    }
+
+}

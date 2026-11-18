@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.teamcode.pedro.subsystems.Transfer;
 
@@ -11,6 +12,7 @@ public class Intake {
 
     public Intake(HardwareMap hardwareMap) {
         this.intake = hardwareMap.get(DcMotor.class, "intake");
+        this.intake.setDirection(DcMotorSimple.Direction.REVERSE);
         this.stopper = new Transfer(hardwareMap);
     }
 
@@ -19,12 +21,13 @@ public class Intake {
 
     }
 
+
     public void stop() {
         intake.setPower(0.0);
     }
 
     public void feedOn() {
-        intake.setPower(-1.0);
+        intake.setPower(1.0);
         stopper.spinOn();
     }
 

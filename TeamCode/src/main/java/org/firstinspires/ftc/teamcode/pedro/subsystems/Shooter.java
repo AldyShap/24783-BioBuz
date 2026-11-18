@@ -5,6 +5,8 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+
 import org.firstinspires.ftc.teamcode.pedro.subsystems.Intake;
 
 public class Shooter {
@@ -20,26 +22,30 @@ public class Shooter {
     private static final double TICKS_PER_REV = MOTOR_TICKS_PER_REV * GEAR_RATIO;
 
     // Желаемые обороты ВЫХОДНОГО ВАЛА (для 3:1 разумно ставить 1500-1800 RPM)
-    private double targetRPM = 2700.0;
-    private double targetVel = 1260;
+    private double targetRPM = 2600.0;
+    private double targetVel = 1210;
+
+    private double P = 18;
+    private double F = 13.5;
 
     double targetTicksPerSec = (targetRPM * TICKS_PER_REV) / 60.0;
 
     public Shooter(HardwareMap hardwareMap) {
-
-        this.intake = new Intake(hardwareMap);
-
         this.shooterLeft = hardwareMap.get(DcMotorEx.class, "shooterLeft");
         this.shooterRight = hardwareMap.get(DcMotorEx.class, "shooterRight");
 
-        this.shooterLeft.setDirection(DcMotorSimple.Direction.FORWARD);
-        this.shooterRight.setDirection(DcMotorSimple.Direction.FORWARD);
+        this.shooterLeft.setDirection(DcMotor.Direction.REVERSE);
+        this.shooterRight.setDirection(DcMotor.Direction.FORWARD);
 
         this.shooterLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         this.shooterRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         this.shooterLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         this.shooterRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
+        PIDFCoefficients new_pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
+        shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
+        shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
     }
 
     public void setRPM() {
@@ -54,13 +60,6 @@ public class Shooter {
         return Math.abs(getRPM() - targetVel) < 100;
     }
 
-    public void spinOn() {
-        intake.spin(); // intake.setPower(1.0);
-    }
-
-    public void spinOff() {
-        intake.stop(); // intake.setPower(0.0);
-    }
     public void stop() {
         shooterLeft.setPower(0);
         shooterRight.setPower(0);

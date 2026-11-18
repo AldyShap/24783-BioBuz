@@ -53,7 +53,7 @@ public class BioBuzzBlueAuto  extends OpMode {
     @Override
     public void start() {
         schedule(
-                AutoRoutine()
+            AutoRoutine()
         );
     }
 
