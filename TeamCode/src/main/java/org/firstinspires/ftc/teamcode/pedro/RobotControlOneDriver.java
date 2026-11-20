@@ -68,10 +68,6 @@ public class RobotControlOneDriver extends LinearOpMode {
         backRight.setDirection(DcMotorSimple.Direction.REVERSE);
 
 
-        frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // Follower and pinpoint
         follower = Constants.create(hardwareMap);
@@ -111,36 +107,14 @@ public class RobotControlOneDriver extends LinearOpMode {
         waitForStart();
 
         while (opModeIsActive()) {
+
             double drive = -gamepad1.left_stick_y; // Forward
-            double strafe = gamepad1.left_stick_x * 1.1; // Strafe (with slip compensation)
-            double rotate = gamepad1.right_stick_x * 0.7; // Rotate (power limiting for leisure movement)
+            double strafe = gamepad1.left_stick_x; // Strafe (with slip compensation)
+            double rotate = gamepad1.right_stick_x; // Rotate (power limiting for leisure movement)
 
-            // Inverse kinematics equations
-            double frontLeftPower = drive + strafe + rotate;
-            double backLeftPower = drive - strafe + rotate;
-            double frontRightPower = drive - strafe - rotate;
-            double backRightPower = drive + strafe - rotate;
-
-            // Power normalization
-            double max = Math.max(Math.abs(frontLeftPower),
-                    Math.max(Math.abs(frontRightPower), Math.max(Math.abs(backLeftPower), Math.abs(backRightPower))));
-
-            if (max > 1.0) {
-                frontLeftPower /= max;
-                frontRightPower /= max;
-                backLeftPower /= max;
-                backRightPower /= max;
-            }
-
-            // Setting power to drivetrain
-            frontLeft.setPower(frontLeftPower);
-            frontRight.setPower(frontRightPower);
-            backLeft.setPower(backLeftPower);
-            backRight.setPower(backRightPower);
-
-
-
-
+            Drive(
+                drive, strafe, rotate
+            );
 
             // --- Единая логика интейка без конфликтов ---
             if (gamepad1.b) {
@@ -205,6 +179,11 @@ public class RobotControlOneDriver extends LinearOpMode {
             backLeftPower /= max;
             backRightPower /= max;
         }
+
+        frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         frontLeft.setPower(frontLeftPower);
         frontRight.setPower(frontRightPower);

@@ -114,7 +114,6 @@ public class BioBuzzTeleOp extends LinearOpMode {
         shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
         shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
 
-//
 
         waitForStart();
 
@@ -127,19 +126,19 @@ public class BioBuzzTeleOp extends LinearOpMode {
         );
 
             // --- Единая логика интейка без конфликтов ---
-            if (gamepad1.b) {
+            if (gamepad2.b) {
                 intake.setPower(1.0);
                 stopper.setPower(0);
-            } else if (gamepad1.a) {
+            } else if (gamepad2.a) {
                 intake.setPower(-1.0);
                 stopper.setPower(0.0);
-            } else if (gamepad1.left_bumper) {
+            } else if (gamepad2.left_bumper) {
                 intake.setPower(0.0);
                 stopper.setPower(-1.0);
-            } else if (gamepad1.dpad_right) {
+            } else if (gamepad2.dpad_right) {
                 intake.setPower(1.0);
                 stopper.setPower(1.0);
-            } else if(gamepad1.dpad_left) {
+            } else if(gamepad2.dpad_left) {
                 intake.setPower(-1);
                 stopper.setPower(-1);
             }else {

@@ -61,8 +61,8 @@ public class Shooter {
     }
 
     public void stop() {
-        shooterLeft.setPower(0);
-        shooterRight.setPower(0);
+        shooterLeft.setVelocity(0);
+        shooterRight.setVelocity(0);
     }
 
 }

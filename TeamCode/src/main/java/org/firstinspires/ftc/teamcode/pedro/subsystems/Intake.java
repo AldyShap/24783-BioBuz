@@ -18,12 +18,13 @@ public class Intake {
 
     public void spin() {
         intake.setPower(1.0);
-
+        stopper.spin_reverse();
     }
 
 
     public void stop() {
         intake.setPower(0.0);
+        stopper.spin_reverse();
     }
 
     public void feedOn() {

@@ -17,7 +17,12 @@ public class Transfer {
         stopper.setPower(1.0);
     }
 
+
     public void spinOff() {
         stopper.setPower(0.0);
+    }
+
+    public void spin_reverse() {
+        stopper.setPower(-1.0);
     }
 }

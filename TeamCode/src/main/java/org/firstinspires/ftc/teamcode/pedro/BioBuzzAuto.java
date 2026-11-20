@@ -48,7 +48,7 @@ public class BioBuzzAuto extends OpMode {
 
     private Pose cp4 = p.of(18.26, 89.2, 270); // Taking from human zone --> Shoot in opposite
 
-    private Pose cp5 = p.of(0, 64.2, 90); // Shoot (from starting point) --> Preflower
+    private Pose cp5 = p.of(0, 24.3, 90); // Shoot (from starting point) --> Preflower
 
     // ---------------------- Paths (Original path plan) ----------------------
     private Path Start_to_PreHuman() {
@@ -103,7 +103,7 @@ public class BioBuzzAuto extends OpMode {
     @Override
     public void start() {
         schedule(
-                autoRoutine()
+                autoRoutine2()
         );
     }
 
@@ -125,21 +125,21 @@ public class BioBuzzAuto extends OpMode {
     // --------------- Original action plan -------------------
     private Command autoRoutine() {
         return sequential(
-                Shoot(shooter),
+                Shoot(),
                 follow(follower, Start_to_PreHuman()),
                 parallel(
                         follow(follower, PreHuman_toHuman()),
-                        TakeBalls(intake)
+                        TakeBalls()
                 ),
                 follow(follower, Human_to_shoot2()),
-                Shoot(shooter),
+                Shoot(),
                 follow(follower, shoot2_to_PreFlower()),
                 parallel(
                     follow(follower, Preflower_to_Flower()),
-                    TakeBalls(intake)
+                    TakeBalls()
                 ),
                 follow(follower, Flower_to_shoot3()),
-                Shoot(shooter),
+                Shoot(),
                 follow(follower, Shoot3_to_Park())
         );
     }
@@ -147,33 +147,33 @@ public class BioBuzzAuto extends OpMode {
     // -------------------------- Second scenery development ---------------------------
     private Command autoRoutine2() {
         return sequential(
-            Shoot(shooter),
+            Shoot(),
             follow(follower, Start_to_PreHuman()),
             parallel(
                     follow(follower, PreHuman_toHuman()),
-                    TakeBalls(intake)
+                    TakeBalls()
             ),
             follow(follower, Human_To_Shoot1()),
-            Shoot(shooter),
+            Shoot(),
             follow(follower, Start_to_Preflower()),
             parallel(
                     follow(follower, Preflower_to_Flower()),
-                    TakeBalls(intake)
+                    TakeBalls()
             ),
             follow(follower, Flower_to_shoot3()),
-            Shoot(shooter),
+            Shoot(),
             follow(follower, Shoot3_to_Park())
         );
     }
 
-    private Command Shoot(Shooter shooter) {
+    private Command Shoot() {
         return sequential(
-                SpinUp(shooter),
-                Feed(intake)
+                SpinUp(),
+                Feed()
         );
     }
 
-    private Command Feed(Intake intake) {
+    private Command Feed() {
         return sequential(
                 Command.build()
                         .setStart(() -> intake.feedOn())
@@ -190,8 +190,11 @@ public class BioBuzzAuto extends OpMode {
 
     }
 
-    private Command TakeBalls(Intake intake) {
+    private Command TakeBalls() {
         return sequential(
+                Command.build()
+                        .setStart(() -> shooter.stop())
+                        .setDone(() -> true),
                 Command.build()
                         .setStart(() -> intake.spin())
                         .setDone(() -> true),
@@ -203,7 +206,7 @@ public class BioBuzzAuto extends OpMode {
 
     }
 
-    private Command SpinUp(Shooter shooter) {
+    private Command SpinUp() {
         return Command.build()
                 .setStart(() -> shooter.setRPM())
                 .setDone(() -> shooter.isReady());

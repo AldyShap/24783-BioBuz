@@ -45,12 +45,12 @@ public class BioBuzzCentric extends LinearOpMode {
     private static final double TICKS_PER_REV = MOTOR_TICKS_PER_REV * GEAR_RATIO;
 
     // Желаемые обороты ВЫХОДНОГО ВАЛА (для 3:1 разумно ставить 1500-1800 RPM)
-    private double targetRPM = 2700.0;
+    private double targetRPM = 2600.0;
     private boolean isShooting = false;
     private boolean previousXState = false;
 
-    double P = 7;
-    double F = 14;
+    double P = 18;
+    double F = 13.5;
 
     @Override
     public void runOpMode() {
@@ -104,12 +104,11 @@ public class BioBuzzCentric extends LinearOpMode {
         // Защита редукторов шутера
         shooterLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooterRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-//
-//        PIDFCoefficients new_pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
-//        shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
-//        shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
 
-//
+        PIDFCoefficients new_pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
+        shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
+        shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
+
 
         waitForStart();
 
@@ -121,23 +120,24 @@ public class BioBuzzCentric extends LinearOpMode {
                     gamepad1.right_stick_x,
                     follower.pose().heading()
             );
-            follower.manual(powers);
+            follower.manual(powers); // Field Centric
+//            ManualDrive.driveOrHold(follower, powers); // Field Centric with holding its position
             follower.update();
 
             // --- Единая логика интейка без конфликтов ---
-            if (gamepad1.b) {
+            if (gamepad2.b) {
                 intake.setPower(1.0);
-                stopper.setPower(0);
-            } else if (gamepad1.a) {
+                stopper.setPower(-1.0);
+            } else if (gamepad2.a) {
                 intake.setPower(-1.0);
                 stopper.setPower(0.0);
-            } else if (gamepad1.left_bumper) {
+            } else if (gamepad2.left_bumper) {
                 intake.setPower(0.0);
                 stopper.setPower(-1.0);
-            } else if (gamepad1.dpad_right) {
+            } else if (gamepad2.dpad_right) {
                 intake.setPower(1.0);
                 stopper.setPower(1.0);
-            } else if(gamepad1.dpad_left) {
+            } else if(gamepad2.dpad_left) {
                 intake.setPower(-1);
                 stopper.setPower(-1);
             }else {
@@ -161,8 +161,8 @@ public class BioBuzzCentric extends LinearOpMode {
 //
 //            // Телеметрия
             telemetry.addData("Shooter", isShooting ? "ON (%.0f RPM)": "OFF", targetRPM);
-//            telemetry.addData("Real RPM Left", "%.1f", (shooterLeft.getVelocity() * 60.0) / TICKS_PER_REV);
-//            telemetry.addData("Real RPM Right", "%.1f", (shooterRight.getVelocity() * 60.0) / TICKS_PER_REV);
+            telemetry.addData("Real RPM Left", "%.1f", (shooterLeft.getVelocity() * 60.0) / TICKS_PER_REV);
+            telemetry.addData("Real RPM Right", "%.1f", (shooterRight.getVelocity() * 60.0) / TICKS_PER_REV);
             telemetry.update();
         }
     }
