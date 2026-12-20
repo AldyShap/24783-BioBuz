@@ -1,29 +1,24 @@
-package org.firstinspires.ftc.teamcode.pedro;
+package org.firstinspires.ftc.teamcode.pedro.OpModes.TeleOp;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.hardware.Servo;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@TeleOp(name = "BioBuzz_Optimal")
-public class BioBuzzTeleOp extends LinearOpMode {
+@TeleOp(name = "BioBuzz_Centric")
+public class BioBuzzCentric extends LinearOpMode {
 
     // Ходовая
     private DcMotor frontLeft, frontRight, backLeft, backRight;
-    private IMU imu;
 
     private Follower follower;
 
@@ -50,8 +45,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean isShooting = false;
     private boolean previousXState = false;
 
-    double P = 7;
-    double F = 14;
+    double P = 18; // 18
+    double F = 13.5; // 13.5
 
     @Override
     public void runOpMode() {
@@ -62,11 +57,10 @@ public class BioBuzzTeleOp extends LinearOpMode {
         backLeft = hardwareMap.get(DcMotor.class, "backLeft");
         backRight = hardwareMap.get(DcMotor.class, "backRight");
 
-        frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
-        frontRight.setDirection(DcMotorSimple.Direction.REVERSE);
-        backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
-        backRight.setDirection(DcMotorSimple.Direction.REVERSE);
-
+        frontLeft.setDirection(DcMotor.Direction.REVERSE);
+        frontRight.setDirection(DcMotor.Direction.FORWARD);
+        backLeft.setDirection(DcMotor.Direction.REVERSE);
+        backRight.setDirection(DcMotor.Direction.FORWARD);
 
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -80,11 +74,11 @@ public class BioBuzzTeleOp extends LinearOpMode {
 //                RevHubOrientationOnRobot.UsbFacingDirection.DOWN));
 //        imu.initialize(parameters);
 //
-//        follower = Constants.create(hardwareMap);
-//
-//        pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
-//
-//        pinpointDriver.resetPosAndIMU();
+        follower = Constants.create(hardwareMap);
+
+        pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+
+        pinpointDriver.resetPosAndIMU();
 
 //         3. Интейк и Серво
         intake = hardwareMap.get(DcMotor.class, "intake");
@@ -107,9 +101,6 @@ public class BioBuzzTeleOp extends LinearOpMode {
         shooterLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooterRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        double P = 12;
-        double F = 14;
-
         PIDFCoefficients new_pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
         shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
         shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
@@ -119,16 +110,21 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
         while (opModeIsActive()) {
 
-            Drive(
-            -gamepad1.left_stick_y,
-            gamepad1.left_stick_x,
-            gamepad1.right_stick_x
-        );
+            DrivePowers powers = ManualDrive.fieldCentric(
+                    -gamepad1.left_stick_y,
+                    -gamepad1.left_stick_x,
+                    gamepad1.right_stick_x,
+                    follower.pose().heading()
+            );
+
+            follower.manual(powers); // Field Centric
+//            ManualDrive.driveOrHold(follower, powers); // Field Centric with holding its position
+            follower.update();
 
             // --- Единая логика интейка без конфликтов ---
             if (gamepad2.b) {
                 intake.setPower(1.0);
-                stopper.setPower(0);
+                stopper.setPower(-1.0);
             } else if (gamepad2.a) {
                 intake.setPower(-1.0);
                 stopper.setPower(0.0);
@@ -146,7 +142,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 stopper.setPower(0.0);
             }
 
-//             --- ПИД-управление шутером (Кнопка X) ---
+//             -- PID Velocity control (x button) --
             boolean currentXState = gamepad2.x;
             if (currentXState && !previousXState) {
                 isShooting = !isShooting;
@@ -154,44 +150,13 @@ public class BioBuzzTeleOp extends LinearOpMode {
             previousXState = currentXState;
 
              double targetTicksPerSec = isShooting ? (targetRPM * TICKS_PER_REV) / 60.0 : 0.0;
-//            double targetTicksPerSec = isShooting ? 0.55: 0;
-//            shooterLeft.setVelocity(targetTicksPerSec);
-//            shooterRight.setVelocity(targetTicksPerSec);
-            shooterLeft.setPower(targetTicksPerSec);
-            shooterRight.setPower(targetTicksPerSec);
-//
-//            // Телеметрия
+            shooterLeft.setVelocity(targetTicksPerSec);
+            shooterRight.setVelocity(targetTicksPerSec);
+
             telemetry.addData("Shooter", isShooting ? "ON (%.0f RPM)": "OFF", targetRPM);
             telemetry.addData("Real RPM Left", "%.1f", (shooterLeft.getVelocity() * 60.0) / TICKS_PER_REV);
             telemetry.addData("Real RPM Right", "%.1f", (shooterRight.getVelocity() * 60.0) / TICKS_PER_REV);
             telemetry.update();
         }
-    }
-    private void Drive(double y, double x, double rx) {
-        double drive = y; // Forward
-        double strafe = x * 1.1; // Strafe (with slip compensation)
-        double rotate = rx*0.7; // Rotate
-
-        // Inverse kinematics equations
-        double frontLeftPower = drive + strafe + rotate;
-        double backLeftPower = drive - strafe + rotate;
-        double frontRightPower = drive - strafe - rotate;
-        double backRightPower = drive + strafe - rotate;
-
-        // Нормализация мощности
-        double max = Math.max(Math.abs(frontLeftPower),
-                Math.max(Math.abs(frontRightPower), Math.max(Math.abs(backLeftPower), Math.abs(backRightPower))));
-
-        if (max > 1.0) {
-            frontLeftPower /= max;
-            frontRightPower /= max;
-            backLeftPower /= max;
-            backRightPower /= max;
-        }
-
-        frontLeft.setPower(frontLeftPower);
-        frontRight.setPower(frontRightPower);
-        backLeft.setPower(backLeftPower);
-        backRight.setPower(backRightPower);
     }
 }

@@ -13,6 +13,10 @@ public class Transfer {
         this.stopper.setDirection(DcMotorSimple.Direction.REVERSE);
     }
 
+    public Transfer(DcMotor stopper) {
+        this.stopper = stopper;
+    }
+
     public void spinOn() {
         stopper.setPower(1.0);
     }

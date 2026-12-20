@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro;
+package org.firstinspires.ftc.teamcode.pedro.OpModes.Autonomous;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
@@ -6,14 +6,13 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import com.pedropathing.follower.Follower;
-//import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.pedro.subsystems.Intake;
 
 import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
-//import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import com.pedropathing.ivy.Command;
@@ -22,22 +21,22 @@ import static com.pedropathing.api.Paths.*;
 import com.pedropathing.paths.Path;
 
 
-@Autonomous(name="RedAuto")
-public class BioBuzzRedAuto  extends OpMode {
+@Autonomous(name="BlueAuto")
+public class BioBuzzBlueAuto  extends OpMode {
 
     private Follower follower;
     private Shooter shooter;
     private Intake intake;
     private final PoseFactory p = PoseFactory.degrees();
 
+    private Pose shootPose = p.of(83.816, 109.5, 270);
 
-    // "final" might make this work
-    private Pose startPose = p.of(57.112, 9.112,90);
-    private Pose parkPose = p.of(10.67878192534382, 105.95776031434183, 0);
+    private Pose curvePose = p.of(124.05500982318271, 112.5992141453831, 270);
 
-    private Pose shootPose = p.of(57.7, 31.6, 90);
+    private Pose startPose = p.of(83.816, 131.645, 270);
+    private Pose parkPose = p.of(130.84675834970528, 35.13850687622792,  180);
 
-    private Pose controlPose = p.of(21.486247544204314, 36.362475442043205, 0);
+
 
     @Override
     public void init() {
@@ -53,7 +52,7 @@ public class BioBuzzRedAuto  extends OpMode {
     @Override
     public void start() {
         schedule(
-                AutoRoutine()
+            AutoRoutine()
         );
     }
 
@@ -71,12 +70,13 @@ public class BioBuzzRedAuto  extends OpMode {
         telemetry.addData("Is ready to shoot: ", shooter.isReady()? "Yes": "Not yet");
         telemetry.update();
     }
+
     private Path StartToShoot() {
         return line(startPose, shootPose).linear(startPose, shootPose);
     }
 
     private Path ShootToPark() {
-        return curve(shootPose, controlPose, parkPose).linear(shootPose, parkPose);
+        return curve(shootPose, curvePose, parkPose).linear(shootPose, parkPose);
     }
 
     private Command AutoRoutine() {
@@ -97,15 +97,12 @@ public class BioBuzzRedAuto  extends OpMode {
     private Command Feed(Intake intake) {
         return sequential(
                 Command.build()
-                        .setStart(() -> intake.feedOn())
-                        .setDone(() -> true),
+                    .setStart(() -> intake.feedOn())
+                    .setDone(() -> true),
                 waitMs(5000),
                 Command.build()
-                        .setStart(() -> {
-                            intake.feedOff();
-                            shooter.stop();
-                        })
-                        .setDone(() -> true)
+                    .setStart(() -> intake.feedOff())
+                    .setDone(() -> true)
         );
 
 
@@ -114,9 +111,9 @@ public class BioBuzzRedAuto  extends OpMode {
     private Command TakeBalls(Intake intake) {
         return sequential(
                 Command.build()
-                        .setStart(() -> intake.spin())
-                        .setDone(() -> true),
-                waitMs(5000),
+                .setStart(() -> intake.spin())
+                .setDone(() -> true),
+        waitMs(5000),
                 Command.build()
                         .setStart(() -> intake.stop())
                         .setDone(() -> true)

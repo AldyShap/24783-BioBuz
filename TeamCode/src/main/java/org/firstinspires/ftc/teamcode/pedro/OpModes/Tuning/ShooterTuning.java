@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro;
+package org.firstinspires.ftc.teamcode.pedro.OpModes.Tuning;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -6,12 +6,22 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
-@TeleOp(name="ShootTune")
+@TeleOp(name="Shooter PIDF Tuning")
 public class ShooterTuning extends OpMode {
 
+    // Интеграция Voltage Compensation
+    private VoltageSensor batteryVoltage;
+
+    private static final double NOMINAL_VOLTAGE = 12.0;
+
+    private double compensatedF;
+
+    private boolean lowSpeedMode = false;
+    private double lastAppliedF = Double.NaN;
     public DcMotorEx shooterLeft, shooterRight;
-    public DcMotor intake, stopper;
+    public DcMotor intake;
     private static final double MOTOR_TICKS_PER_REV = 28.0;
 
     // Укажите передаточное число вашего UltraPlanetary (например, 3.0 для 3:1 или 1.0 если без картриджей)
@@ -21,7 +31,7 @@ public class ShooterTuning extends OpMode {
     private static final double TICKS_PER_REV = MOTOR_TICKS_PER_REV * GEAR_RATIO;
 
     // Желаемые обороты ВЫХОДНОГО ВАЛА (для 3:1 разумно ставить 1500-1800 RPM)
-    private double targetRPM = 2600.0;
+    private double targetRPM = 3000.0;
     private double targetVel = 1400;
 
     double targetTicksPerSec = (targetRPM * TICKS_PER_REV) / 60.0;
@@ -29,21 +39,28 @@ public class ShooterTuning extends OpMode {
 
     public double curTargetVelocity = targetTicksPerSec;
 
-    double P = 12; //12
-    double F = 14; // 14
+    double P = 8; // 12
+    double F = 12; // 14
 
     double[] stepSizes = {10.0, 1.0, 0.1, 0.001, 0.0001};
 
     int stepIndex = 1;
     @Override
     public void init() {
+        // Voltage
+        batteryVoltage = hardwareMap.voltageSensor.iterator().next();
+
+        // Hardware
         shooterLeft = hardwareMap.get(DcMotorEx.class, "shooterLeft");
         shooterRight = hardwareMap.get(DcMotorEx.class, "shooterRight");
+
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        intake.setDirection(DcMotorSimple.Direction.REVERSE);
 
         shooterLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         shooterRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        shooterLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        shooterLeft.setDirection(DcMotorSimple.Direction.FORWARD);
         shooterRight.setDirection(DcMotorSimple.Direction.FORWARD);
 
         shooterRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -51,14 +68,9 @@ public class ShooterTuning extends OpMode {
 
         PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
 
+        // Даю одинаковые PIDF для двух моторов. Стоит тюнить их отдельно.
         shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
         shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
-
-        intake = hardwareMap.get(DcMotor.class, "intake");
-        stopper = hardwareMap.get(DcMotor.class, "stopper");
-
-        intake.setDirection(DcMotorSimple.Direction.REVERSE);
-        stopper.setDirection(DcMotorSimple.Direction.REVERSE);
 
         telemetry.addData("Initialization", "Complete");
 
@@ -68,18 +80,22 @@ public class ShooterTuning extends OpMode {
     public void loop() {
 
         if (gamepad1.yWasPressed()) {
-            if (curTargetVelocity == targetTicksPerSec) {
-                curTargetVelocity = lowVelocity;
-            } else {
-                curTargetVelocity = targetTicksPerSec;
-            }
+            lowSpeedMode = !lowSpeedMode;
         }
+
+        targetTicksPerSec = targetRPM * TICKS_PER_REV / 60.0;
+
+        curTargetVelocity = lowSpeedMode
+                ? lowVelocity
+                : targetTicksPerSec;
 
         if(gamepad2.dpadUpWasPressed()) {
             targetRPM += stepSizes[stepIndex];
+            targetTicksPerSec = targetRPM * TICKS_PER_REV / 60.0;
         }
         if(gamepad2.dpadDownWasPressed()) {
             targetRPM -= stepSizes[stepIndex];
+            targetTicksPerSec = targetRPM * TICKS_PER_REV / 60.0;
         }
 
 
@@ -89,34 +105,33 @@ public class ShooterTuning extends OpMode {
 
         if (gamepad1.dpadLeftWasPressed()) {
             F -= stepSizes[stepIndex];
+            lastAppliedF = Double.NaN;
         }
 
         if (gamepad1.dpadRightWasPressed()) {
             F += stepSizes[stepIndex];
+            lastAppliedF = Double.NaN;
         }
 
         if (gamepad1.dpadUpWasPressed()) {
             P += stepSizes[stepIndex];
+            lastAppliedF = Double.NaN;
         }
 
         if (gamepad1.dpadDownWasPressed()) {
             P -= stepSizes[stepIndex];
+            lastAppliedF = Double.NaN;
         }
 
-        if (gamepad2.b) {
+        if (gamepad1.b) {
             intake.setPower(1.0);
-            stopper.setPower(1.0);
-        } else if (gamepad2.a) {
+        } else if (gamepad1.a) {
             intake.setPower(-1.0);
-            stopper.setPower(-1.0);
         } else {
             intake.setPower(0.0);
-            stopper.setPower(0.0);
         }
 
-        PIDFCoefficients new_pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
-        shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
-        shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
+        updateVoltageCompensation();
 
         shooterLeft.setVelocity(curTargetVelocity);
         shooterRight.setVelocity(curTargetVelocity);
@@ -127,15 +142,56 @@ public class ShooterTuning extends OpMode {
         double error1 = curTargetVelocity - curCelocity1;
         double error2 = curTargetVelocity - curCelocity2;
 
-        telemetry.addData("Target", curTargetVelocity);
-        telemetry.addData("Velocity1", curCelocity1);
-        telemetry.addData("Error1", error1);
-        telemetry.addData("Step", stepSizes[stepIndex]);
-        telemetry.addData("P", P);
-        telemetry.addData("F", F);
+        double voltage = batteryVoltage.getVoltage();
+
+        double rpmLeft = shooterLeft.getVelocity()
+                * 60.0 / TICKS_PER_REV;
+
+        double rpmRight = shooterRight.getVelocity()
+                * 60.0 / TICKS_PER_REV;
+
+        telemetry.addData("Battery", voltage);
+        telemetry.addData("Base F", F);
+        telemetry.addData("Compensated F", compensatedF);
+
         telemetry.addData("Target RPM", targetRPM);
+        telemetry.addData("Left RPM", rpmLeft);
+        telemetry.addData("Right RPM", rpmRight);
+
+        telemetry.addData("Left Error", targetRPM - rpmLeft);
+        telemetry.addData("Right Error", targetRPM - rpmRight);
+
+        telemetry.addData("Left Error Velocity", error1);
+        telemetry.addData("Right Error Velocity", error2);
+
+        telemetry.addData("Step", stepSizes[stepIndex]);
         telemetry.update();
     }
 
+    private void updateVoltageCompensation() {
+
+        double voltage = batteryVoltage.getVoltage();
+
+        if (voltage < 1.0 || !Double.isFinite(voltage)) {
+            return;
+        }
+
+        compensatedF = F * NOMINAL_VOLTAGE / voltage;
+
+        if (Double.isNaN(lastAppliedF)
+                || Math.abs(compensatedF - lastAppliedF) > 0.01) {
+
+            PIDFCoefficients coefficients =
+                    new PIDFCoefficients(P, 0, 0, compensatedF);
+
+            shooterLeft.setPIDFCoefficients(
+                    DcMotor.RunMode.RUN_USING_ENCODER, coefficients);
+
+            shooterRight.setPIDFCoefficients(
+                    DcMotor.RunMode.RUN_USING_ENCODER, coefficients);
+
+            lastAppliedF = compensatedF;
+        }
+    }
 
 }

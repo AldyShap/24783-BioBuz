@@ -6,12 +6,11 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.pedro.subsystems.Intake;
 
 public class Shooter {
-
-    private Intake intake;
     private DcMotorEx shooterLeft, shooterRight;
     private static final double MOTOR_TICKS_PER_REV = 28.0;
 
@@ -22,47 +21,103 @@ public class Shooter {
     private static final double TICKS_PER_REV = MOTOR_TICKS_PER_REV * GEAR_RATIO;
 
     // Желаемые обороты ВЫХОДНОГО ВАЛА (для 3:1 разумно ставить 1500-1800 RPM)
-    private double targetRPM = 2600.0;
-    private double targetVel = 1210;
+    private double targetRPM = 3000.0;
+    private double targetVel = 1400;
 
-    private double P = 18;
-    private double F = 13.5;
+    private double P = 8;
+    private double F = 12; // 13.5
 
     double targetTicksPerSec = (targetRPM * TICKS_PER_REV) / 60.0;
+    // Интеграция Voltage Compensation
+    private VoltageSensor batteryVoltage;
+
+    private static final double NOMINAL_VOLTAGE = 12.0;
+
+    private double compensatedF;
+    private double lastAppliedF = Double.NaN;
 
     public Shooter(HardwareMap hardwareMap) {
-        this.shooterLeft = hardwareMap.get(DcMotorEx.class, "shooterLeft");
-        this.shooterRight = hardwareMap.get(DcMotorEx.class, "shooterRight");
+        this(
+                hardwareMap.get(DcMotorEx.class, "shooterLeft"),
+                hardwareMap.get(DcMotorEx.class, "shooterRight"),
+                hardwareMap.voltageSensor.iterator().next()
+        );
 
-        this.shooterLeft.setDirection(DcMotor.Direction.REVERSE);
-        this.shooterRight.setDirection(DcMotor.Direction.FORWARD);
+        shooterLeft.setDirection(DcMotor.Direction.FORWARD);
+        shooterRight.setDirection(DcMotor.Direction.FORWARD);
+    }
 
-        this.shooterLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        this.shooterRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+    public Shooter(
+            DcMotorEx shooterLeft,
+            DcMotorEx shooterRight,
+            VoltageSensor batteryVoltage
+    ) {
+        this.shooterLeft = shooterLeft;
+        this.shooterRight = shooterRight;
+        this.batteryVoltage = batteryVoltage;
 
-        this.shooterLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        this.shooterRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        shooterLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        shooterRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        PIDFCoefficients new_pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
-        shooterLeft.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
-        shooterRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new_pidfCoefficients);
+        shooterLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        shooterRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
+        PIDFCoefficients coefficients = new PIDFCoefficients(P, 0, 0, F);
+
+        shooterLeft.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, coefficients
+        );
+
+        shooterRight.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER, coefficients
+        );
     }
 
     public void setRPM() {
+        double targetTicksPerSec =
+                (targetRPM * TICKS_PER_REV) / 60.0;
+
         shooterLeft.setVelocity(targetTicksPerSec);
         shooterRight.setVelocity(targetTicksPerSec);
     }
 
     public double getRPM() {
-        return shooterLeft.getVelocity();
+        return shooterLeft.getVelocity()
+                * 60.0 / TICKS_PER_REV;
     }
     public boolean isReady() {
-        return Math.abs(getRPM() - targetVel) < 100;
+        return Math.abs(getRPM() - targetRPM) < 100;
     }
 
     public void stop() {
         shooterLeft.setVelocity(0);
         shooterRight.setVelocity(0);
+    }
+
+    public void updateVoltageCompensation() {
+
+        double voltage = batteryVoltage.getVoltage();
+
+        if (voltage < 1.0 || !Double.isFinite(voltage)) {
+            return;
+        }
+
+        compensatedF = F * NOMINAL_VOLTAGE / voltage;
+
+        if (Double.isNaN(lastAppliedF)
+                || Math.abs(compensatedF - lastAppliedF) > 0.01) {
+
+            PIDFCoefficients coefficients =
+                    new PIDFCoefficients(P, 0, 0, compensatedF);
+
+            shooterLeft.setPIDFCoefficients(
+                    DcMotor.RunMode.RUN_USING_ENCODER, coefficients);
+
+            shooterRight.setPIDFCoefficients(
+                    DcMotor.RunMode.RUN_USING_ENCODER, coefficients);
+
+            lastAppliedF = compensatedF;
+        }
     }
 
 }

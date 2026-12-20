@@ -1,18 +1,17 @@
-package org.firstinspires.ftc.teamcode.pedro;
+package org.firstinspires.ftc.teamcode.pedro.OpModes.Autonomous;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
-import com.pedropathing.ivy.CommandBuilder;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.pedro.subsystems.Shooter;
-import org.firstinspires.ftc.teamcode.pedro.subsystems.Transfer;
 
 import static com.pedropathing.api.Paths.*;
 import static com.pedropathing.ivy.Scheduler.schedule;
@@ -29,17 +28,19 @@ public class BioBuzzAuto extends OpMode {
     private Intake intake;
     private Shooter shooter;
 
+
     private final PoseFactory p = PoseFactory.degrees();
 
     // ---------------------- Poses ----------------------
+    private Pose pre_start_pose = p.of(58.36, 8.27, 90);
     private Pose startPose = p.of(57.86, 17.47, 90);
     private Pose preHuman_pose = p.of(24.36, 9.05, 180);
-    private Pose human_take_pose = p.of(10.51, 8.93, 180);
-    private Pose shoot2_pose = p.of(58.63, 128.46, 270); // control point (cp4) : (18.26, 89.2)
+    private Pose human_take_pose = p.of(12.27, 8.93, 180);
+    private Pose shoot2_pose = p.of(58.63, 124.46, 270); // control point (cp4) : (18.26, 89.2)
     private Pose preFlower_pose = p.of(46.7, 122.25, 90); // control point (cp1): (53.05, 110.04)
     private Pose flower_pose = p.of(46.93, 131.22, 90);
-    private Pose shoot3_pose = p.of(59.3, 128.06, 270); // control point (cp2): (47.88, 109.87)
-    private Pose park_pose = p.of(10.15, 98.67, 90); // control point (cp3): (35.39, 86.51)
+    private Pose shoot3_pose = p.of(59.3, 124.06, 270); // control point (cp2): (47.88, 109.87)
+    private Pose park_pose = p.of(10.15, 98.67, 0); // control point (cp3): (35.39, 86.51)
 
     // ---------------------- Control points ----------------------
     private Pose cp1 = p.of(53.05, 110.04, 90); // Shoot --> Preflower
@@ -50,7 +51,12 @@ public class BioBuzzAuto extends OpMode {
 
     private Pose cp5 = p.of(0, 24.3, 90); // Shoot (from starting point) --> Preflower
 
+    private Pose cp6 = p.of(4.77, 54.68, 90);
+
     // ---------------------- Paths (Original path plan) ----------------------
+    private Path Pre_Start_to_Start() {
+        return line(pre_start_pose, startPose).linear(pre_start_pose, startPose);
+    }
     private Path Start_to_PreHuman() {
         return line(startPose, preHuman_pose).linear(startPose, preHuman_pose);
     }
@@ -89,12 +95,16 @@ public class BioBuzzAuto extends OpMode {
         return curve(startPose, cp5, preFlower_pose).linear(startPose, preFlower_pose);
     }
 
+    private Path Start_to_Park() {
+        return curve(startPose, cp6, park_pose).linear(startPose, park_pose);
+    }
+
 
     @Override
     public void init() {
         Scheduler.reset();
         follower = Constants.create(hardwareMap);
-        follower.setPose(startPose);
+        follower.setPose(pre_start_pose);
 
         shooter = new Shooter(hardwareMap);
         intake = new Intake(hardwareMap);
@@ -103,7 +113,7 @@ public class BioBuzzAuto extends OpMode {
     @Override
     public void start() {
         schedule(
-                autoRoutine2()
+                autoRoutine4()
         );
     }
 
@@ -122,7 +132,7 @@ public class BioBuzzAuto extends OpMode {
         telemetry.update();
     }
 
-    // --------------- Original action plan -------------------
+    // ---------------------- Original action plan ------------------------
     private Command autoRoutine() {
         return sequential(
                 Shoot(),
@@ -138,7 +148,10 @@ public class BioBuzzAuto extends OpMode {
                     follow(follower, Preflower_to_Flower()),
                     TakeBalls()
                 ),
-                follow(follower, Flower_to_shoot3()),
+                parallel(
+                    follow(follower, Flower_to_shoot3()),
+                    SpinUp()
+                ),
                 Shoot(),
                 follow(follower, Shoot3_to_Park())
         );
@@ -153,16 +166,61 @@ public class BioBuzzAuto extends OpMode {
                     follow(follower, PreHuman_toHuman()),
                     TakeBalls()
             ),
-            follow(follower, Human_To_Shoot1()),
+            parallel(
+                    follow(follower, Human_To_Shoot1()),
+                    SpinUp()
+            ),
             Shoot(),
             follow(follower, Start_to_Preflower()),
             parallel(
                     follow(follower, Preflower_to_Flower()),
                     TakeBalls()
             ),
-            follow(follower, Flower_to_shoot3()),
+            parallel(
+                    follow(follower, Flower_to_shoot3()),
+                    SpinUp()
+            ),
             Shoot(),
             follow(follower, Shoot3_to_Park())
+        );
+    }
+
+    // ------------------- Scenery without flower ---------------------------
+    private Command autoRoutine3() {
+        return sequential(
+                follow(follower, Pre_Start_to_Start()),
+                Shoot(),
+                follow(follower, Start_to_PreHuman()),
+                parallel(
+                        follow(follower, PreHuman_toHuman()),
+                        TakeBalls()
+                ),
+                parallel(
+                        follow(follower, Human_To_Shoot1()),
+                        SpinUp()
+                ),
+                Shoot(),
+
+                follow(follower, Start_to_Park())
+        );
+    }
+
+    // ----------------------- Scenery without flower two sides -----------------------
+    private Command autoRoutine4() {
+        return sequential(
+                follow(follower, Pre_Start_to_Start()),
+                Shoot(),
+                follow(follower, Start_to_PreHuman()),
+                parallel(
+                        follow(follower, PreHuman_toHuman()),
+                        TakeBalls()
+                ),
+                parallel(
+                        follow(follower, Human_to_shoot2()),
+                        SpinUp()
+                ),
+                Shoot(),
+                follow(follower, Shoot3_to_Park())
         );
     }
 
@@ -173,6 +231,7 @@ public class BioBuzzAuto extends OpMode {
         );
     }
 
+    // ------------------ The original way to feed the shooter --------------------
     private Command Feed() {
         return sequential(
                 Command.build()
@@ -185,6 +244,31 @@ public class BioBuzzAuto extends OpMode {
                             shooter.stop();
                         })
                         .setDone(() -> true)
+        );
+
+    }
+    // ----------------------- Test way to feed the shooter --------------------------------
+    private Command Feed_Test() {
+        return sequential(
+                Command.build()
+                        .setStart(() -> intake.feedOn())
+                        .setDone(() -> true),
+                waitMs(1500),
+                Command.build()
+                        .setStart(() -> {
+                            intake.feedOff();
+                        })
+                        .setDone(() -> true),
+                waitMs(500),
+                Command.build()
+                        .setStart(() -> intake.feedOn())
+                        .setDone(() -> true),
+                waitMs(1000),
+                Command.build()
+                        .setStart(() -> {
+                            intake.feedOff();
+                            shooter.stop();
+                        })
         );
 
 
